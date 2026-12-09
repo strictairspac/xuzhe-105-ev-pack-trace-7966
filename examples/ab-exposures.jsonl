@@ -1,0 +1,2 @@
+{"id": "ab-demo-old-1", "version": "old", "actor": "example-pipeline", "channel": "filter-v1", "cars": [{"car_id": "EX-OV-LOW-1", "price": 68000}, {"car_id": "EX-OV-HIGH-1", "price": 156000}, {"car_id": "EX-OLD-PREMIUM-1", "price": 239000}]}
+{"id": "ab-demo-new-1", "version": "new", "actor": "example-pipeline", "channel": "filter-v2", "cars": [{"car_id": "EX-OV-LOW-1", "price": 68000}, {"car_id": "EX-NEW-LOW-1", "price": 59900}, {"car_id": "EX-OV-HIGH-1", "price": 156000}]}

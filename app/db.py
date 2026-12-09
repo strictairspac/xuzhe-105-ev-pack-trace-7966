@@ -7,14 +7,15 @@ from app.schema import SCHEMA, VERSION
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, busy_timeout=15000):
         self.path = Path(path)
+        self.busy_timeout = busy_timeout
 
     def connect(self):
         db = sqlite3.connect(self.path, isolation_level=None, timeout=4)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
-        db.execute("PRAGMA busy_timeout=4000")
+        db.execute(f"PRAGMA busy_timeout={int(self.busy_timeout)}")
         return db
 
     def initialize(self):

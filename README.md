@@ -33,6 +33,36 @@ python3 -m unittest
 - 接收新版摘要并按序列拒收迟到覆盖。
 - 为试车班提供稳定排序。
 
+## 筛选版本对照与放量决策（A/B）
+
+针对“旧版先给高价车、新版先给低价车”的放量决策，应用内置独立的版本对照子系统
+`app/abtest/`（同样只依赖标准库 + SQLite/WAL）。它严格区分两件事：
+
+- **筛选本身是否变好**：只在两版都出现过的车上、按价位段对比，并用对称共同权重做
+  直接标准化，剔除价位构成变化（辛普森悖论）；
+- **整体放量后的选中**：保留各版真实价位构成的原始选中率，新版独有的高价选中率
+  低价车批次单独拆为 `new_only_batch`，不得计为版本提升。
+
+晚到选中记录只追加，按曝光时落库的版本归因；对照以不可变快照发布，发布与补录并发时
+读路径只看到完整快照，发布失败整体回滚、旧版对照完整保留。完整口径、HTTP/CLI 合约
+与并发/SLA 说明见 [docs/ab-comparison.md](docs/ab-comparison.md)。
+
+```sh
+export CATALOG_DB=data/ab-demo.sqlite3
+python3 -m app ab-demo          # 构造题目叙事数据并发布对照：结论 hold_no_expansion
+python3 -m app ab-report        # 回读当前对照（含分段、标准化、分解与决策理由）
+python3 -m app ab-compare       # 用当前原始数据即时计算
+python3 -m app ab-publish --key pub-1   # 原子发布（可加 --expected CAS、--bands）
+python3 -m app ab-exposures examples/ab-exposures.jsonl --key exp-1
+python3 -m app ab-backfill examples/ab-backfill.json --key bf-1
+python3 scripts/ab_scale_bench.py all --db /tmp/ab-scale.sqlite3   # 40万曝光/120万反馈 SLA
+```
+
+叙事数据下：原始整体选中率新版 0.1939 高于旧版 0.1512（`+0.0428`），但共有车统一
+构成后新版 0.1069 低于旧版 0.1669（`−0.06`，四个价位段全部显著更低）；整体差值可
+精确分解为构成效应 `+0.0623` 与段内筛选效应 `−0.0196`。规模基准实测回读 HTTP 最大
+约 3.5 ms（上限 1.1 s）、读取进程峰值 RSS 约 25 MiB（上限 352 MiB）。
+
 ## HTTP 服务
 
 通过环境变量传入三枚不同、长度至少 24 位的 ASCII 令牌。
@@ -71,9 +101,17 @@ app/                  Python 应用入口、命令和 HTTP 服务
     engine.py       在线检索、推荐或答案选择
     workflow.py     业务变更校验及生成记录变更
     features.py      查询和写入共用的业务规则
+  abtest/            筛选版本对照（A/B）：价位段、分层/标准化/分解、快照发布与归因
+    segments.py     价位段与版本别名归一化
+    schema.py       曝光/车项/反馈/对照快照表
+    analysis.py     辛普森校正、共同权重标准化、Kitagawa 分解与放量决策
+    store.py        导入、补录、原子发布、快照回读与完整性核对
+    scenario.py     叙事数据集与 40 万/120 万规模生成器
+    cli_io.py       JSON/JSONL 批量输入
 tests/               unittest 业务规则、并发、发布与端到端测试
-examples/            正常查询、异常查询和上线操作 JSON
-docs/                HTTP 合约和发布运行说明
+examples/            正常查询、异常查询、上线操作与 ab-* 对照样例
+docs/                HTTP 合约、发布运行说明与 ab-comparison.md
+scripts/             ab_scale_bench.py 规模/延迟/内存基准
 Dockerfile           固定到 Python 3.11.2 的基础镜像
 compose.yaml         API 服务和 SQLite 命名卷
 requirements.txt     空依赖清单

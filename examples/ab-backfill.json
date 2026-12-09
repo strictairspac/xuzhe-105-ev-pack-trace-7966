@@ -1,0 +1,8 @@
+{
+  "batch_id": "example-late-backfill",
+  "records": [
+    {"exposure_id": "ab-demo-old-1", "car_id": "EX-OV-LOW-1", "event": "selected", "record_id": "ex-rec-1", "arrived_at": "2026-12-09T20:00:00"},
+    {"exposure_id": "ab-demo-new-1", "car_id": "EX-OV-LOW-1", "event": "selected", "record_id": "ex-rec-2", "arrived_at": "2026-12-09T20:05:00"},
+    {"exposure_id": "ab-demo-new-1", "car_id": "EX-NEW-LOW-1", "event": "selected", "record_id": "ex-rec-3", "arrived_at": "2026-12-09T20:10:00"}
+  ]
+}

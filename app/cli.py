@@ -51,6 +51,27 @@ def command_handler(args, service, actor):
         return {"events": service.events(actor, args.after)}
     if command == "measurements":
         return service.measurements(actor, args.generation)
+    if command == "ab-demo":
+        return service.ab_demo()
+    if command == "ab-report":
+        return service.ab_report(actor, args.no)
+    if command == "ab-reports":
+        return service.ab_reports(actor)
+    if command == "ab-compare":
+        return service.ab_compare(actor, {"bands": args.bands, "min_sample": str(args.min_sample)})
+    if command == "ab-publish":
+        bands = load(args.bands) if args.bands else None
+        return service.ab_publish(actor, {"expected_report": args.expected, "bands": bands,
+                                          "min_sample": args.min_sample, "note": args.note}, args.key)
+    if command in ("ab-exposures", "ab-backfill"):
+        from app.abtest.cli_io import load_bulk
+        kind = "exposures" if command == "ab-exposures" else "records"
+        payload = load_bulk(args.input, kind)
+        if command == "ab-exposures":
+            return service.ab_exposures(actor, payload, args.key)
+        return service.ab_backfill(actor, payload, args.key)
+    if command == "ab-feedback":
+        return service.ab_feedback(actor, input_file(args.input))
     body = input_file(args.input)
     if command == "search":
         return service.search(actor, body, args.observe)

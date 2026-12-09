@@ -1,4 +1,5 @@
 from app import deltas, feedback, inventory, journal, observability, policies, release_checks, releases
+from app.abtest.store import ABCompare
 from app.access import Actor
 from app.db import Store
 from app.domain.contracts import COMMANDS, DEMOS, OTHER_POLICY, POLICY, PROFILE, RECORDS
@@ -13,6 +14,7 @@ class CatalogService:
     def __init__(self, database):
         self.store = Store(database)
         self.store.initialize()
+        self.ab = ABCompare(self.store)
 
     def seed(self):
         with self.store.transaction(write=True) as db:
@@ -116,3 +118,82 @@ class CatalogService:
                              "pass": actual == expected, "generation": result["generation"]})
         return {"project": PROFILE["title"], "examples": examples,
                 "passed": sum(example["pass"] for example in examples)}
+
+    # ------------------------------------------------- 筛选版本对照（A/B）
+    def ab_report(self, actor, no=None):
+        actor.require("search")
+        return self.ab.read_report(no)
+
+    def ab_reports(self, actor):
+        actor.require("search")
+        return self.ab.list_reports()
+
+    def ab_compare(self, actor, query):
+        actor.require("search")
+        bands = None
+        raw_bands = query.get("bands") if isinstance(query, dict) else None
+        if raw_bands:
+            from app.jsoncodec import load
+            bands = load(raw_bands)
+        min_sample = 100
+        raw_min = query.get("min_sample") if isinstance(query, dict) else None
+        if raw_min is not None:
+            if not raw_min.isascii() or not raw_min.isdecimal():
+                raise BusinessError("Invalid min_sample")
+            min_sample = int(raw_min)
+        return self.ab.compare_live(bands=bands, min_sample=min_sample)
+
+    def ab_feedback(self, actor, payload):
+        actor.require("feedback")
+        body = object_value(payload)
+        with self.store.transaction(write=True) as db:
+            return self.ab.record_feedback(db, body)
+
+    def _ab_idempotent(self, actor, key, action, payload, operation):
+        actor.require({"ab_exposures": "edit", "ab_backfill": "edit",
+                       "ab_publish": "publish"}[action])
+        body = object_value(payload)
+        with self.store.transaction(write=True) as db:
+            def apply():
+                result = operation(db, body)
+                journal.append(db, actor.name, action,
+                               result.get("report_no") if isinstance(result, dict) else None,
+                               {"summary": self._ab_audit_summary(action, result)})
+                return result
+            return journal.once(db, actor.name, key, action, body, apply)
+
+    @staticmethod
+    def _ab_audit_summary(action, result):
+        if action == "ab_publish":
+            decision = result.get("decision", {})
+            return {"report_no": result.get("report_no"),
+                    "action": decision.get("action"),
+                    "continue_rollout": decision.get("continue_rollout"),
+                    "raw_delta": result.get("decomposition", {}).get("raw_delta"),
+                    "adjusted_delta": result.get("standardized_overlap", {}).get("delta_new_minus_old")}
+        if action == "ab_exposures":
+            return {key: result.get(key) for key in ("received", "exposures_inserted",
+                                                     "exposures_duplicated", "car_items")}
+        if action == "ab_backfill":
+            return {key: result.get(key) for key in ("batch_id", "records", "inserted", "duplicated")}
+        return {}
+
+    def ab_exposures(self, actor, payload, key):
+        return self._ab_idempotent(actor, key, "ab_exposures", payload,
+                                   lambda db, body: self.ab.register_exposures(db, body))
+
+    def ab_backfill(self, actor, payload, key):
+        return self._ab_idempotent(actor, key, "ab_backfill", payload,
+                                   lambda db, body: self.ab.backfill(db, body))
+
+    def ab_publish(self, actor, payload, key):
+        return self._ab_idempotent(actor, key, "ab_publish", payload,
+                                   lambda db, body: self.ab.publish_report(db, actor.name, body))
+
+    def ab_demo(self):
+        """生成题目所述的辛普森叙事数据集并发布一份对照，返回报告与写入计数。"""
+        from app.abtest import scenario
+        totals = scenario.build_narrative(self.ab)
+        report = self.ab.publish(actor="ab-demo", payload={"note": "narrative-simpson-demo"})
+        return {"seed": totals, "report": report}
+

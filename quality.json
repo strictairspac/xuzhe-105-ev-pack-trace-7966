@@ -117,6 +117,38 @@
         "tests/test_domain.py::VehicleReadingsTests.test_update_checks_timestamp_and_sequence_independently",
         "tests/test_domain.py::VehicleReadingsTests.test_valid_v2_measurement_reorders_without_changing_older_rows"
       ]
+    },
+    {
+      "name": "筛选版本对照与放量决策（辛普森校正、晚到归因、快照发布与规模SLA）",
+      "paths": [
+        "app/abtest/__init__.py",
+        "app/abtest/segments.py",
+        "app/abtest/schema.py",
+        "app/abtest/analysis.py",
+        "app/abtest/store.py",
+        "app/abtest/scenario.py",
+        "app/abtest/cli_io.py",
+        "app/service.py",
+        "app/protocol.py",
+        "app/cli.py",
+        "app/cli_args.py",
+        "scripts/ab_scale_bench.py",
+        "docs/ab-comparison.md"
+      ],
+      "tests": [
+        "tests/test_ab_compare.py::ABComparisonTests::test_narrative_reproduces_simpson_and_blocks_expansion",
+        "tests/test_ab_compare.py::ABComparisonTests::test_late_selection_counts_to_exposure_time_version",
+        "tests/test_ab_compare.py::ABComparisonTests::test_feedback_validation_and_duplicate_count_once",
+        "tests/test_ab_compare.py::ABComparisonTests::test_backfill_dedup_and_idempotency_key",
+        "tests/test_ab_compare.py::ABComparisonTests::test_publish_cas_and_invalid_input_keep_old_report",
+        "tests/test_ab_compare.py::ABComparisonTests::test_concurrent_backfill_and_publish_each_report_is_complete",
+        "tests/test_ab_compare.py::ABHttpTests::test_report_is_protected_and_serves_decision",
+        "tests/test_ab_compare.py::ABHttpTests::test_role_gates_and_idempotent_publish_over_http",
+        "tests/test_ab_compare.py::ABHttpTests::test_exposure_and_feedback_http_flow_and_validation",
+        "tests/test_ab_compare.py::ABCliTests::test_cli_ab_demo_report_and_compare",
+        "tests/test_ab_compare.py::ABCliTests::test_cli_bulk_exposures_backfill_and_publish",
+        "tests/test_ab_scale.py::test_full_scale_read_sla_and_memory"
+      ]
     }
   ],
   "pitfalls": [

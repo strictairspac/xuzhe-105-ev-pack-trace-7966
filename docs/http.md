@@ -19,6 +19,17 @@
 | POST | /v1/operate | command、payload、expected_generation |
 | GET | /v1/audit | after |
 | GET | /v1/measurements | generation |
+| GET | /v1/ab/report | 回读已发布的筛选版本对照快照（`no` 可选，默认当前活报告）；题目 SLA 的回读接口 |
+| GET | /v1/ab/reports | 对照报告列表与当前活报告号 |
+| GET | /v1/ab/compare | 用当前原始数据即时计算分层/标准化/分解对照（`min_sample`、`bands` 可选） |
+| POST | /v1/ab/exposures | 批量登记曝光及曝光时版本与价位（editor/publisher） |
+| POST | /v1/ab/feedback | 单条选中反馈，按曝光时版本归因 |
+| POST | /v1/ab/backfill | 批量补录晚到反馈，自然键/record_id 去重（editor/publisher） |
+| POST | /v1/ab/publish | 原子发布对照快照，支持 `expected_report` CAS（publisher，需 Idempotency-Key） |
+
+`/v1/ab/*` 与主服务共用三角色令牌：读接口任意角色，曝光/补录需 `editor`，发布需
+`publisher`。对照的口径、辛普森分解、并发一致性与 40 万/120 万规模 SLA 验证见
+[ab-comparison.md](ab-comparison.md)。
 
 变更请求需指定 Idempotency-Key。同账号使用相同键重放内容会读回原结果。换内容须换键。
 输入错误、未授权、版本冲突分别返回 400、401/403、409。错误响应带 error 和 message。
